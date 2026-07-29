@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QueueUp - Join Queue</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f2f2f2; margin: 0; padding: 20px; }
+    h2 { text-align: center; color: #2c3e50; }
+    .box { background: white; max-width: 400px; margin: 30px auto; padding: 30px; border: 1px solid #ddd; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .box h3 { margin-top: 0; color: #2c3e50; font-size: 18px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; color: #333; }
+    input { width: 100%; padding: 10px; margin-bottom: 16px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; background: #2c3e50; color: white; border: none; border-radius: 4px; font-size: 15px; cursor: pointer; }
+    button:hover { background: #1a252f; }
+    #ticketBox { background: white; max-width: 400px; margin: 20px auto; padding: 30px; border: 1px solid #ddd; border-radius: 6px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    #ticketBox h3 { color: #2c3e50; margin-top: 0; }
+    .ticket-num { font-size: 72px; font-weight: bold; color: #e74c3c; margin: 10px 0; }
+    .info-row { display: flex; justify-content: space-around; margin: 16px 0; font-size: 14px; color: #555; }
+    .info-row div span { display: block; font-size: 22px; font-weight: bold; color: #2c3e50; }
+    .wait-msg { background: #eaf4fb; border: 1px solid #aed6f1; padding: 12px; border-radius: 4px; font-size: 14px; color: #2471a3; margin: 14px 0; }
+    #turnAlert { display:none; color: white; padding: 12px; border-radius: 4px; font-weight: bold; margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+
+<h2>QueueUp</h2>
+
+{% if not show_ticket %}
+<div class="box">
+  <h3>{{ business.name }}</h3>
+  <p style="font-size:13px; color:#777; margin-top:0;">Currently <b>{{ waiting_count }} people</b> waiting.</p>
+
+  <form action="/join/{{ business.id }}" method="POST">
+      <label>Your Name</label>
+      <input type="text" name="name" placeholder="Enter your name" required>
+      <label>Phone Number</label>
+      <input type="text" name="phone" placeholder="Enter phone number" required>
+      <button type="submit">Join Queue</button>
+  </form>
+</div>
+
+{% else %}
+<div id="ticketBox">
+  <h3>Your Ticket</h3>
+  <div id="turnAlert"></div>
+
+  <!-- Notice this now uses ticket_number instead of id -->
+  <div class="ticket-num">#{{ ticket.ticket_number }}</div>
+  <p style="color:#777; font-size:13px;">Checked in as <b>{{ ticket.name }}</b></p>
+
+  <div class="info-row">
+    <div>Ahead of you <span id="aheadCount">...</span></div>
+    <div>Est. Wait <span id="waitMin">...</span></div>
+  </div>
+
+  <div class="wait-msg">Keep this page open. It updates automatically.</div>
+  <a href="/leave" style="display:block; margin-top:20px; color:#e74c3c; text-decoration:none;">Leave Queue</a>
+</div>
+
+<script>
+function fetchStatus() {
+    fetch('/api/status/{{ ticket.id }}')
+      .then(res => res.json())
+      .then(data => {
+        if (data.status === 'served') {
+            document.getElementById('turnAlert').style.display = 'block';
+            document.getElementById('turnAlert').style.background = '#2ecc71';
+            document.getElementById('turnAlert').innerHTML = '&#10003; It\'s your turn! Please go in.';
+        } else if (data.status === 'skipped') {
+            document.getElementById('turnAlert').style.display = 'block';
+            document.getElementById('turnAlert').style.background = '#e74c3c';
+            document.getElementById('turnAlert').innerText = 'You were skipped. Please see the desk.';
+        
+        // --- ADDED THIS BLOCK ---
+        } else if (data.status === 'deleted') {
+            document.getElementById('turnAlert').style.display = 'block';
+            document.getElementById('turnAlert').style.background = '#34495e';
+            document.getElementById('turnAlert').innerText = 'The queue was reset by the clinic for the day.';
+        // ------------------------
+
+        } else {
+            document.getElementById('aheadCount').innerText = data.ahead;
+            document.getElementById('waitMin').innerText = data.wait_time + ' min';
+        }
+      });
+  }
+
+  setInterval(fetchStatus, 3000); // Checks server silently every 3 seconds
+  fetchStatus();
+</script>
+{% endif %}
+
+</body>
+</html>
